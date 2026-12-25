@@ -267,6 +267,9 @@ pub use paths::{file_url, link_path, pane_dir};
 pub(crate) use paths::{normalize, resolve, resolve_at};
 pub use phone::{Return, keep_as_tab, open_page, phone_crumbs, phone_pop};
 pub(super) use preview::{PreviewData, TEXT_BYTES, preview_file, preview_text};
+pub(in crate::view) use python::{
+	interpreters_found as python_interpreters_found, workspace_found as python_workspace_found,
+};
 pub use quick::quick_look;
 use saves::*;
 pub use saves::{auto_save_pending, save, saving, window_blurred};

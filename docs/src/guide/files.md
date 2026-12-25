@@ -122,20 +122,19 @@ note, which every tab of the session reaches.
 
 ## Language servers
 
-Python files on this machine show their interpreter and language server in one toolbar
-button. Until you pick an interpreter, Tern uses the nearest virtual environment found by
-walking up from the file (`.venv`, `venv`, `env` or `.env`), then the login environment's
-active environment and `python3`/`python` on PATH. Click the button to open its popup: choose
-**Automatic**, the interpreter Tern would pick on this machine, or **Choose…**, and pick an
-installed Python language server such as `basedpyright`, `pyright`, `ty`, `pylsp` or `ruff`.
-The popup also shows the server's status, host and workspace, with controls to restart,
-disable or open its settings. The interpreter choice is saved for that workspace; the server
-choice is saved for that language. Python language servers start in the chosen environment:
-Tern tries the environment's own server binary first, then the machine's PATH and
-Zed-downloaded servers, and starts the server with the environment's `PATH` and
-`VIRTUAL_ENV` (or `CONDA_PREFIX`). Shells started in that workspace use the same environment,
-and Tern's native prompt presets show its name; "Your p10k config" shows whatever
-powerlevel10k does.
+Python files show their interpreter and language server in one toolbar button. Until you pick
+an interpreter, Tern uses the nearest virtual environment found by walking up from the file
+(`.venv`, `venv`, `env` or `.env`), then the login environment's active environment and
+`python3`/`python` on PATH. Click the button to open its popup: choose **Automatic**, an
+interpreter found on the file's host, or **Choose…**, and pick an installed Python language
+server such as `basedpyright`, `pyright`, `ty`, `pylsp` or `ruff`. The popup also shows the
+server's status, host and workspace, with controls to restart, disable or open its settings.
+The interpreter choice is saved for that workspace; the server choice is saved for that
+language. Python language servers start in the chosen environment: Tern tries the
+environment's own server binary first, then the host's PATH and Zed-downloaded servers, and
+starts the server with the environment's `PATH` and `VIRTUAL_ENV` (or `CONDA_PREFIX`). Shells
+started in that workspace use the same environment, and Tern's native prompt presets show
+its name; "Your p10k config" shows whatever powerlevel10k does.
 
 Other source files show their language server in the same toolbar button, opening the same
 popup without the interpreter section.

@@ -1,11 +1,13 @@
 //! Python interpreter preferences: the chosen interpreter per workspace.
 //!
-//! Stored on this machine (`#[section]` in [`Settings`](super::Settings));
-//! file blocks, language servers and shells on this host use the same
-//! choice. An absent choice means automatic: the nearest virtual environment
-//! up from the file, else the login `PATH`. Lookup walks up from the file
-//! through its parents, so a choice made for a project applies to files below
-//! it unless a nested directory records an explicit automatic override.
+//! Kept on the machine whose files and shells it applies to (`#[section]`
+//! in [`Settings`](super::Settings), with the map leaves `#[side(host)]`): a
+//! file block on a remote host reads and saves that host's choice, and its
+//! daemon launches LSP servers and shells with the same choice. An absent
+//! choice means automatic: the nearest virtual environment up from the
+//! file, else the login `PATH`. Lookup walks up from the file through its
+//! parents, so a choice made for a project applies to files below it unless
+//! a nested directory records an explicit automatic override.
 
 use std::{
 	collections::{BTreeMap, BTreeSet},
@@ -22,9 +24,11 @@ use stencil_settings::settings;
 pub struct PythonSettings {
 	/// Chosen interpreter for a workspace, keyed by the canonical workspace
 	/// root path string. An absent key means automatic selection.
+	#[side(host)]
 	pub interpreters: BTreeMap<String, PathBuf>,
 	/// Workspaces whose explicit **Use automatic** overrides an ancestor's
 	/// choice. Checked before [`Self::interpreters`] while walking up.
+	#[side(host)]
 	#[serde(skip_serializing_if = "BTreeSet::is_empty")]
 	pub automatic:    BTreeSet<String>,
 }

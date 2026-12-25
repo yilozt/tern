@@ -62,6 +62,14 @@ pub enum NotebookRequest {
 		/// The notebook's folder.
 		dir:    String,
 	},
+	/// The canonical Python workspace root of `path` on this host, answered
+	/// by [`NotebookReply::Done`] with its path.
+	PythonWorkspace {
+		/// What the answer names.
+		ticket: u64,
+		/// A file or folder on the host.
+		path:   String,
+	},
 	/// Write `notebook` (ipynb JSON) exported as `what` to `to` on the host,
 	/// answered by [`NotebookReply::Done`].
 	Export {
@@ -137,6 +145,10 @@ pub enum NotebookReply {
 		ticket: u64,
 		/// The interpreters, or why not.
 		found:  Result<Vec<Interpreter>, String>,
+		/// The canonical Python workspace root of the listed folder on the
+		/// host (`None` from older daemons).
+		#[serde(default, skip_serializing_if = "Option::is_none")]
+		root:   Option<String>,
 	},
 	/// The answer to [`NotebookRequest::Export`], [`NotebookRequest::Remove`]
 	/// and [`NotebookRequest::Untitled`] (`Some(path)`).
@@ -184,6 +196,7 @@ mod tests {
 			NotebookRequest::Interrupt,
 			NotebookRequest::Shutdown,
 			NotebookRequest::Interpreters { ticket: 1, dir: String::from("/srv") },
+			NotebookRequest::PythonWorkspace { ticket: 5, path: String::from("/srv/script.py") },
 			NotebookRequest::Export {
 				ticket:   2,
 				what:     Export::Markdown,
@@ -239,6 +252,7 @@ mod tests {
 					label:  String::from(".venv"),
 					source: Source::Venv,
 				}]),
+				root:   Some(String::from("/srv")),
 			},
 			NotebookReply::Done { ticket: 4, result: Ok(Some(String::from("/srv/Untitled.ipynb"))) },
 			NotebookReply::Done { ticket: 2, result: Err(String::from("denied")) },

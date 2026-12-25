@@ -120,11 +120,7 @@ pub(super) fn chip_menu(app: &mut Tern, block: u64, anchor: NodeId) {
 		.session
 		.pane(block)
 		.and_then(Pane::file)
-		.is_some_and(|block| {
-			!block.is_note()
-				&& py::is_python_file(&block.file.path)
-				&& crate::session::hosts::on_this_machine(block.file.host)
-		});
+		.is_some_and(|block| !block.is_note() && py::is_python_file(&block.file.path));
 	let server_info = lsp::server_for_block(app, block)
 		.map(|server| (server.host, server.online, server.language.to_owned()));
 	let title = if is_python {
@@ -308,7 +304,7 @@ fn model(
 	servers: Option<Result<Vec<ServerCandidate>, String>>,
 ) -> Option<Model> {
 	let block_ref = app.session.pane(block)?.file()?;
-	let python = python::file_status(&app.session, block_ref);
+	let python = python::file_status(&app.session, &app.files.python, block_ref);
 	let chosen = python
 		.as_ref()
 		.filter(|python| !python.automatic)

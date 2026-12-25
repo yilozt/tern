@@ -389,10 +389,22 @@ impl Daemon {
 			},
 			NotebookRequest::Shutdown => self.notebook_end(from, id),
 			NotebookRequest::Interpreters { ticket, dir } => {
-				let refused = |why| NotebookReply::Interpreters { ticket, found: Err(why) };
-				self.notebook_job(from, id, refused, move || NotebookReply::Interpreters {
-					ticket,
-					found: Ok(host::interpreters(Path::new(&dir))),
+				let refused = |why| NotebookReply::Interpreters { ticket, found: Err(why), root: None };
+				let dir = PathBuf::from(dir);
+				self.notebook_job(from, id, refused, move || {
+					let root = crate::python::workspace_root(&dir);
+					NotebookReply::Interpreters {
+						ticket,
+						found: Ok(host::interpreters(&dir)),
+						root: path_string(root).ok(),
+					}
+				});
+			},
+			NotebookRequest::PythonWorkspace { ticket, path } => {
+				let refused = |why| NotebookReply::Done { ticket, result: Err(why) };
+				self.notebook_job(from, id, refused, move || {
+					let root = crate::python::workspace_root(Path::new(&path));
+					NotebookReply::Done { ticket, result: path_string(root).map(Some) }
 				});
 			},
 			NotebookRequest::Export { ticket, what, to, notebook } => {

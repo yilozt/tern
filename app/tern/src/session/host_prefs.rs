@@ -4,7 +4,10 @@
 
 use serde_json::Value;
 
-use super::{Session, hosts::HostId};
+use super::{
+	Session,
+	hosts::{self, HostId},
+};
 #[cfg(doc)]
 use crate::daemon::client::Client;
 use crate::settings::{Settings, side};
@@ -22,6 +25,8 @@ pub struct HostPrefs {
 	/// Requests sent to its daemon since it attached. Answers come in
 	/// order, so the answer to the nth brings [`Self::rev`] to n.
 	pub asked:    u64,
+	/// Answer numbers whose patch its daemon refused.
+	pub refused:  Vec<u64>,
 }
 
 impl Session {
@@ -33,8 +38,17 @@ impl Session {
 	/// [`Host::prefs`]: super::hosts::Host::prefs
 	pub fn ask_host_prefs(&mut self, host: HostId) -> bool {
 		match self.host(host) {
-			Some(h) if !h.is_local() && h.prefs.is_some() => true,
+			Some(h) if !hosts::on_this_machine(host) && h.prefs.is_some() => true,
 			_ => self.request_host_prefs(host, None).is_ok(),
+		}
+	}
+
+	/// Whether host `host`'s daemon knows the Python interpreter host
+	/// preferences ([`crate::daemon::wire::PYTHON_LEVEL`]).
+	pub fn host_has_python(&self, host: HostId) -> bool {
+		match self.host(host).and_then(|h| h.link.client.as_ref()) {
+			Some(client) => client.level() >= crate::daemon::wire::PYTHON_LEVEL,
+			None => hosts::on_this_machine(host),
 		}
 	}
 
@@ -53,9 +67,10 @@ impl Session {
 		host: HostId,
 		patch: Option<String>,
 	) -> Result<u64, String> {
+		let remote = !hosts::on_this_machine(host);
 		let h = self
 			.host_mut(host)
-			.filter(|h| !h.is_local())
+			.filter(|_| remote)
 			.ok_or_else(|| stencil_i18n::tr!("cli.session_host_prefs.no_remote_host").into_owned())?;
 		let client = h.link.client.as_ref().ok_or_else(|| {
 			stencil_i18n::tr!(
@@ -80,7 +95,7 @@ impl Session {
 	/// before it answered. The approving host is the one whose plugin runs.
 	pub fn plugin_approvals(&self, host: HostId, plugin: &str, entry: &str) -> &[String] {
 		let settings = match self.host(host) {
-			Some(h) if h.is_local() => Some(&self.settings),
+			Some(_) if hosts::on_this_machine(host) => Some(&self.settings),
 			Some(h) => h.prefs.as_ref().and_then(|p| p.settings.as_ref()),
 			None => None,
 		};
@@ -96,19 +111,36 @@ impl Session {
 		self.host_mut(host)?.prefs.as_mut()?.settings.as_mut()
 	}
 
+	/// Whether host `host` refused the save answered by `ticket`, removing
+	/// that refusal once seen.
+	pub fn take_host_refusal(&mut self, host: HostId, ticket: u64) -> bool {
+		let Some(prefs) = self.host_mut(host).and_then(|h| h.prefs.as_mut()) else {
+			return false;
+		};
+		let Some(at) = prefs.refused.iter().position(|&rev| rev == ticket) else {
+			return false;
+		};
+		prefs.refused.remove(at);
+		true
+	}
+
 	/// Sends remote host `host`'s edited host preferences to its daemon,
 	/// which saves them to its `settings.json` and answers with them as
-	/// saved (or why it refused).
-	pub fn save_host_prefs(&mut self, host: HostId) {
-		let Some(settings) = self
+	/// saved (or why it refused). Returns the request's ticket: its answer
+	/// brings [`HostPrefs::rev`] to it, and [`HostPrefs::refused`] holds it
+	/// when the daemon refused the patch.
+	pub fn save_host_prefs(&mut self, host: HostId) -> Option<u64> {
+		let settings = self
 			.host(host)
-			.and_then(|h| h.prefs.as_ref()?.settings.as_ref())
-		else {
-			return;
-		};
-		let patch = Value::Object(side::host_part(settings)).to_string();
-		if let Err(why) = self.request_host_prefs(host, Some(patch)) {
-			tracing::warn!(host, why = %why, "host settings unsaved");
+			.and_then(|h| h.prefs.as_ref()?.settings.as_ref())?;
+		let supports_python = self.host_has_python(host);
+		let patch = patch_json(settings, supports_python);
+		match self.request_host_prefs(host, Some(patch)) {
+			Ok(ticket) => Some(ticket),
+			Err(why) => {
+				tracing::warn!(host, why = %why, "host settings unsaved");
+				None
+			},
 		}
 	}
 
@@ -119,6 +151,9 @@ impl Session {
 			return;
 		};
 		prefs.rev += 1;
+		if !error.is_empty() {
+			prefs.refused.push(prefs.rev);
+		}
 		prefs.error = (!error.is_empty()).then_some(error);
 		// Keys of a newer build's host preferences are ignored: serde skips
 		// fields Settings lacks.
@@ -142,5 +177,49 @@ impl Session {
 			self.out.auto_updates.push(host);
 		}
 		self.touch();
+	}
+}
+
+/// The host-preferences patch JSON for a daemon whose protocol level does
+/// (`supports_python`) or does not know `python.interpreters`; an older
+/// daemon rejects unknown preference keys.
+fn patch_json(settings: &Settings, supports_python: bool) -> String {
+	let mut part = side::host_part(settings);
+	if !supports_python {
+		part.remove("python");
+	}
+	Value::Object(part).to_string()
+}
+
+#[cfg(test)]
+mod tests {
+	use std::path::Path;
+
+	use serde_json::Value;
+
+	use super::patch_json;
+	use crate::settings::Settings;
+
+	#[test]
+	fn python_host_settings_are_omitted_for_older_daemons() {
+		let mut settings = Settings::default();
+		settings
+			.python
+			.set(Path::new("/repo"), Some(Path::new("/repo/.venv/bin/python")));
+		settings.python.set(Path::new("/repo/sub"), None);
+		let current: Value = serde_json::from_str(&patch_json(&settings, true)).expect("json");
+		assert_eq!(
+			current["python"]["interpreters"]["/repo"],
+			Value::String(String::from("/repo/.venv/bin/python"))
+		);
+		assert_eq!(
+			current["python"]["automatic"],
+			serde_json::json!(["/repo/sub"]),
+			"a remote Use automatic override survives host prefs"
+		);
+		let round_trip: Settings = serde_json::from_value(current).expect("settings");
+		assert_eq!(round_trip.python.chosen_for(Path::new("/repo/sub/main.py")), None);
+		let older: Value = serde_json::from_str(&patch_json(&settings, false)).expect("json");
+		assert!(older.get("python").is_none(), "older daemons reject unknown keys");
 	}
 }

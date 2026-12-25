@@ -893,7 +893,7 @@ impl PrefsModel for TernPrefsModel {
 					&& let Some(dst) = app.session.host_prefs_mut(host)
 				{
 					*dst = s;
-					app.session.save_host_prefs(host);
+					let _ = app.session.save_host_prefs(host);
 				}
 				app.render();
 			});

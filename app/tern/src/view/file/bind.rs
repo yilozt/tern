@@ -58,6 +58,7 @@ impl Reaction for Documents {
 		link_hosts(app);
 		opening::inspect_routes(app);
 		lsp::sync_config(app);
+		super::python::poll_restart(app);
 		bind_blocks(app);
 		grammars::maybe_auto_download(app);
 		follow_kinds(app);
@@ -96,11 +97,25 @@ impl Reaction for FilePane {
 			return;
 		}
 		let phone_on = crate::view::phone::on(app);
+		let remote_python = app
+			.session
+			.pane(id)
+			.and_then(Pane::file)
+			.filter(|block| {
+				!block.is_note()
+					&& crate::python::is_python_file(&block.file.path)
+					&& !crate::session::hosts::on_this_machine(block.file.host)
+			})
+			.map(|block| (block.file.host, block.file.dir()));
+		if let Some((host, dir)) = remote_python {
+			app.session.ask_host_prefs(host);
+			super::python::ensure_remote_root(app, host, &dir);
+		}
 		let python = app
 			.session
 			.pane(id)
 			.and_then(Pane::file)
-			.and_then(|block| super::python::file_status(&app.session, block));
+			.and_then(|block| super::python::file_status(&app.session, &app.files.python, block));
 		let lsp_status = super::lsp::chip_status(app, id);
 		let Tern { ui, files, session, crumbs, plugins, .. } = app;
 		let now = ui.now;

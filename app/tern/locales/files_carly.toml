@@ -47158,3 +47158,6 @@ ur = "{count} آئٹمز کو {folder}/ میں منتقل کر دیا گیا"
 vi = "Đã di chuyển {count} mục đến {folder}/"
 zh-Hans = "已将 {count} 个项目移动到 {folder}/"
 zh-Hant = "已將 {count} 個項目移動到 {folder}/"
+
+[files_carly.python.waiting_for_settings]
+en = "Waiting for this host's settings"

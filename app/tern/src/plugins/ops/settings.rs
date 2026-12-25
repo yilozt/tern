@@ -912,6 +912,7 @@ mod tests {
 			error:    error.map(str::to_owned),
 			rev:      1,
 			asked:    1,
+			refused:  Vec::new(),
 		};
 		assert_eq!(
 			wait.answer("devbox", &prefs(saved, None)),
