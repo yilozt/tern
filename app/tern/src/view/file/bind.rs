@@ -58,6 +58,7 @@ impl Reaction for Documents {
 		link_hosts(app);
 		opening::inspect_routes(app);
 		lsp::sync_config(app);
+		super::python::poll_restart(app);
 		bind_blocks(app);
 		grammars::maybe_auto_download(app);
 		follow_kinds(app);
@@ -96,6 +97,24 @@ impl Reaction for FilePane {
 			return;
 		}
 		let phone_on = crate::view::phone::on(app);
+		let remote_python = app
+			.session
+			.pane(id)
+			.and_then(Pane::file)
+			.filter(|block| {
+				!block.is_note()
+					&& crate::python::is_python_file(&block.file.path)
+					&& !crate::session::hosts::on_this_machine(block.file.host)
+			})
+			.map(|block| block.file.host);
+		if let Some(host) = remote_python {
+			app.session.ask_host_prefs(host);
+		}
+		let python = app
+			.session
+			.pane(id)
+			.and_then(Pane::file)
+			.and_then(|block| super::python::file_status(&app.session, block));
 		let Tern { ui, files, session, crumbs, plugins, .. } = app;
 		let now = ui.now;
 		let Some(block) = session.pane(id).and_then(Pane::file) else {
@@ -177,6 +196,7 @@ impl Reaction for FilePane {
 		};
 		let mut status = status(doc, block, trail, now);
 		status.auto_save = matches!(settings.files.auto_save, AutoSave::AfterDelay(_));
+		status.python.clone_from(&python);
 		let caps = files.lsp.capabilities(doc.id);
 		let lang_pointer = stencil_code::LanguagePointer {
 			definition:      settings.lsp.enabled && caps.is_some_and(|c| c.definition),

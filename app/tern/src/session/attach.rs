@@ -703,6 +703,9 @@ pub struct SavedPane {
 	pub(crate) id:             u64,
 	/// Working directory.
 	pub(crate) cwd:            PathBuf,
+	/// A Python file whose chosen interpreter a restored shell starts in.
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub(crate) python:         Option<PathBuf>,
 	/// An agent block's command.
 	pub(crate) command:        Option<String>,
 	/// A browser block's address (`None`: a terminal; older structures
@@ -865,6 +868,7 @@ impl SavedPane {
 		Self {
 			id,
 			cwd: p.dir.path.clone(),
+			python: p.python.clone(),
 			command: p.agent.command.clone(),
 			browser: p.page().map(|w| w.url.clone()),
 			profile: p.page().and_then(|w| match &w.profile {
@@ -939,6 +943,7 @@ impl SavedPane {
 			Pane::new(id, cwd, self.command.clone())
 		};
 		pane.note.clone_from(&self.note);
+		pane.python.clone_from(&self.python);
 		pane.end_on_success = self.end_on_success;
 		if self.plugin.is_some() {
 			pane.plugin.clone_from(&self.plugin);

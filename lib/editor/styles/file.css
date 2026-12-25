@@ -414,6 +414,19 @@
 			transition: background 0s;
 		}
 	}
+	/* the Python interpreter chip: its menu on click, a neutral hover */
+	button.ed-chip.python {
+		transition:
+			background 0.15s var(--ease),
+			color 0.15s var(--ease);
+		&:hover {
+			background: var(--fill-3);
+			color: var(--t1);
+			transition:
+				background 0s,
+				color 0s;
+		}
+	}
 	/* the git baseline: how many changes, against what (click: next change) */
 	.ed-chip.git {
 		display: none;

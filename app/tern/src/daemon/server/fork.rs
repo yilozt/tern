@@ -185,6 +185,7 @@ impl Daemon {
 			plugin: None,
 			limits,
 			reopens: None,
+			python: None,
 		};
 		let identity = source.identity.clone();
 		self

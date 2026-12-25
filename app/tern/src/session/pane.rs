@@ -208,6 +208,9 @@ pub struct Pane {
 	/// the login shell); empty on a remote host, whose daemon picks its own
 	/// ([`Pane::shell`]).
 	pub(super) shell:         String,
+	/// A Python file whose chosen interpreter this shell starts in (its
+	/// host resolves the env; `None` for other programs and blocks).
+	pub(super) python:        Option<PathBuf>,
 	/// Whether `title` only names `cwd` ([`echoes_dir`]) as last worked out,
 	/// with what it was worked out from: it reads the home directory and
 	/// this machine's name, which a frame asking every pane's label must
@@ -1175,6 +1178,7 @@ impl Pane {
 			end_on_success: false,
 			reopens: None,
 			shell: String::new(),
+			python: None,
 			echo: RefCell::new(None),
 			place: RefCell::new(None),
 			surface_facts: None,

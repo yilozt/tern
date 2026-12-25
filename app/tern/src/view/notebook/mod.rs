@@ -50,7 +50,7 @@ mod drag;
 mod find;
 mod help;
 mod inspect;
-mod io;
+pub(crate) mod io;
 mod kernel;
 mod model;
 mod next_input;

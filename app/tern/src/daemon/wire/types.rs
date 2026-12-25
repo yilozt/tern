@@ -1020,4 +1020,6 @@ pub struct Spawn {
 	/// ran when [`Request::Kill`] closed it, or runs now; `None`, or a block
 	/// the daemon no longer keeps: the program afresh.
 	pub reopens:   Option<u64>,
+	/// A Python file whose chosen interpreter the shell starts in.
+	pub python:    Option<String>,
 }

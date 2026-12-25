@@ -4277,6 +4277,12 @@ impl Daemon {
 			.map(String::as_str)
 			.collect();
 		let base_env = stencil_login::env::pane(&program, &argv);
+		if let Some(source) = spawn.python.as_deref()
+			&& let Some(interpreter) =
+				crate::python::resolve_for(Path::new(source), &settings.python, base_env.as_deref())
+		{
+			crate::python::apply_terminal_environment(&mut env, base_env.as_deref(), &interpreter);
+		}
 		// Opened from another machine, `pbcopy` copies to that machine's
 		// clipboard.
 		#[cfg(all(unix, hosts))]

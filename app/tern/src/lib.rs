@@ -117,6 +117,7 @@ pub mod plain;
 pub mod plugins;
 pub mod profile;
 pub mod profiling;
+pub mod python;
 pub mod program;
 pub mod pulls;
 #[cfg(native)]

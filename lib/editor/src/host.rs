@@ -579,6 +579,9 @@ pub enum EditorAction {
 	Mode(Mode),
 	/// A toolbar, bar, card, or menu action (`FileAction`).
 	File(FileAction),
+	/// The Python chip was clicked; the host opens its menu anchored at
+	/// `node`.
+	Python(NodeId),
 	/// A local edit was applied to the document (by Markdown, data, or table
 	/// views).
 	Edited(Transaction),

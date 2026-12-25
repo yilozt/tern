@@ -579,6 +579,8 @@ fn remove(app: &mut Tern, old: FileRef) {
 pub enum HostAsk {
 	/// Block `id`'s interpreter picker opens with the list.
 	Interpreters(u64),
+	/// A file block `id`'s Python interpreter menu opens with the list.
+	FileInterpreters(u64),
 	/// An export to this file was written (or not).
 	Export(PathBuf),
 	/// A renamed notebook left behind at this path was removed (or not).
@@ -591,6 +593,20 @@ pub enum HostAsk {
 /// through the window's notebook asks session with it; `ask` takes the
 /// answer ([`poll_hosts`]). Whether it went: a host not attached, or one
 /// running an older Tern, is toasted instead.
+/// Asks host `host`'s daemon to list Python interpreters for `dir`, answering
+/// the file block `block`'s picker menu. False when the host cannot answer.
+pub(crate) fn ask_file_interpreters(
+	app: &mut Tern,
+	block: u64,
+	host: HostId,
+	dir: &str,
+) -> bool {
+	let dir = dir.to_owned();
+	ask_host(app, host, HostAsk::FileInterpreters(block), |ticket| {
+		NotebookRequest::Interpreters { ticket, dir }
+	})
+}
+
 pub(super) fn ask_host(
 	app: &mut Tern,
 	host: HostId,
@@ -647,8 +663,12 @@ pub fn poll_hosts(app: &mut Tern) -> bool {
 	for (host, reply) in replies {
 		match reply {
 			NotebookReply::Interpreters { ticket, found } => {
-				if let Some(HostAsk::Interpreters(id)) = app.notebooks.tickets.remove(&ticket) {
-					kernel::interpreters_found(app, id, found);
+				match app.notebooks.tickets.remove(&ticket) {
+					Some(HostAsk::Interpreters(id)) => kernel::interpreters_found(app, id, found),
+					Some(HostAsk::FileInterpreters(block)) => {
+						crate::view::file::python_interpreters_found(app, block, found);
+					},
+					_ => {},
 				}
 			},
 			NotebookReply::Done { ticket, result } => {

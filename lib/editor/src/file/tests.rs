@@ -145,3 +145,64 @@ fn sizes_read_like_finder() {
 	assert_eq!(human_size(18_000_000), "18 MB");
 	assert_eq!(human_size(1_200_000_000), "1.2 GB");
 }
+
+#[test]
+fn python_chip_renders_once_and_emits_its_anchor() {
+	use std::cell::RefCell;
+
+	use stencil_icons::{Icon, IconHandle};
+	use stencil_ui::Tag;
+
+	let mut doc = stencil_ui::Document::new();
+	doc.set_viewport(900.0, 600.0, 1.0);
+	let body = doc.body();
+	let source: EditorSource = Rc::new(RefCell::new(None));
+	let file = FileView::mount(&mut doc, body, Kind::Code, Mode::Text, false, source);
+	let actions = Rc::new(RefCell::new(Vec::new()));
+	let log = Rc::clone(&actions);
+	doc.on_action::<EditorAction>(file.root(), move |_, action| {
+		log.borrow_mut().push(action.clone());
+		true
+	});
+	let mut status = Status { path: "/work/main.py".into(), ..Status::default() };
+	status.python = Some(PythonStatus {
+		label: "Python 3.12".into(),
+		path: "/usr/bin/python3".into(),
+		automatic: true,
+	});
+	let chips = |doc: &stencil_ui::Document| {
+		let head = &file.view(doc).expect("file view").head;
+		doc.children(head.chips).to_vec()
+	};
+	file.with_view(&mut doc, |ui, view| view.status(ui, &status, 0.0));
+	let shown = chips(&doc);
+	let python = *shown
+		.iter()
+		.find(|&&node| doc.has_class(node, "python"))
+		.expect("python chip");
+	assert_eq!(doc.node(python).tag(), Some(Tag::Button));
+	assert!(doc.has_class(python, "ed-chip"));
+	assert_eq!(doc.attr(python, "aria-haspopup").and_then(|v| v.text()).as_deref(), Some("menu"));
+	assert_eq!(doc.text_content(python), "Python 3.12");
+	let icon = doc
+		.children(python)
+		.iter()
+		.copied()
+		.find(|&node| doc.node(node).tag() == Some(Tag::Svg))
+		.expect("python icon");
+	assert_eq!(IconHandle { root: icon }.current(&doc), Some(Icon::MiPython.any()));
+	assert_eq!(shown.iter().filter(|&&node| doc.has_class(node, "python")).count(), 1);
+	assert!(doc.click(python));
+	assert_eq!(*actions.borrow(), [EditorAction::Python(python)]);
+
+	// A label change updates the same chip; an unrelated status update does
+	// not duplicate it.
+	status.python.as_mut().expect("python").label = "Python 3.13".into();
+	status.updated = true;
+	file.with_view(&mut doc, |ui, view| view.status(ui, &status, 0.0));
+	let shown = chips(&doc);
+	let python_now: Vec<NodeId> =
+		shown.iter().copied().filter(|&node| doc.has_class(node, "python")).collect();
+	assert_eq!(python_now, [python]);
+	assert_eq!(doc.text_content(python), "Python 3.13");
+}

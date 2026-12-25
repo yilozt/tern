@@ -1039,10 +1039,12 @@ impl Script {
 			plugin: None,
 			limits,
 			reopens: None,
+			python: None,
 		});
 		SavedPane {
 			id,
 			cwd: PathBuf::from(cwd),
+			python: None,
 			command,
 			browser: None,
 			profile: None,
@@ -1864,6 +1866,7 @@ impl Script {
 			let pane = SavedPane {
 				id,
 				cwd,
+				python: None,
 				command: None,
 				browser: None,
 				profile: None,
@@ -1972,6 +1975,7 @@ impl Script {
 		let pane = SavedPane {
 			id,
 			cwd,
+			python: None,
 			command: None,
 			browser: None,
 			profile: None,
@@ -2034,6 +2038,7 @@ impl Script {
 		let pane = SavedPane {
 			id,
 			cwd,
+			python: None,
 			command: None,
 			browser: None,
 			profile: None,
@@ -2096,6 +2101,7 @@ impl Script {
 		let pane = SavedPane {
 			id,
 			cwd,
+			python: None,
 			command: None,
 			browser: None,
 			profile: None,
@@ -3382,6 +3388,7 @@ mod tests {
 		SavedPane {
 			id,
 			cwd: PathBuf::from("/tmp"),
+			python: None,
 			command: None,
 			browser: None,
 			profile: None,

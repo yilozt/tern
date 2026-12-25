@@ -505,6 +505,7 @@ impl Daemon {
 			plugin:    None,
 			limits:    pane.limits,
 			reopens:   None,
+			python:    None,
 		};
 		if let Err(error) = self.start_restart(spawn, restart, pane.identity, window) {
 			tracing::warn!(id = pane.pane, error = %error, "cannot restore daemon pane");
@@ -753,6 +754,7 @@ impl Daemon {
 			plugin:    pane.plugin,
 			limits:    None,
 			reopens:   None,
+			python:    None,
 		};
 		if let Err(error) = self.start(&spawn, pane.identity, window) {
 			tracing::warn!(id = spawn.pane, error = %error, "cannot restore plugin block");

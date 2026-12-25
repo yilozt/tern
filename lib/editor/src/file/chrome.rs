@@ -196,7 +196,8 @@ impl FileView {
 			|| old.updated != status.updated
 			|| old.read_only != status.read_only
 			|| old.fallback != status.fallback
-			|| old.large != status.large;
+			|| old.large != status.large
+			|| old.python != status.python;
 		if dirty_changed
 			|| chips_changed
 			|| old.path != status.path
@@ -1249,6 +1250,13 @@ impl FileView {
 						.class("ed-chip lock")
 						.icon(Icon::Lock)
 						.title(reason.clone())}/>
+				}
+				if let Some(python) = &status.python {
+					<button class="ed-chip python" aria-haspopup="menu"
+						on:click={move |ui, ev| ui.emit(root, EditorAction::Python(ev.current))}>
+						<i:mi-python/>
+						<span>{python.label.clone()}</span>
+					</button>
 				}
 				if status.new_file {
 					<Chip ref={&mut new_chip} props={Chip::default()

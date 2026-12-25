@@ -248,6 +248,10 @@ message Spawn {
   // ran. Unset, or a block the daemon no longer keeps: the program afresh,
   // as a daemon before those levels starts it.
   optional uint64 reopens = 12;
+  // A Python file whose chosen interpreter this shell starts in (protocol 99):
+  // the daemon finds the workspace choice or nearest environment and puts it
+  // on the shell's environment. Unset, or an older daemon: no Python env.
+  optional string python = 13;
 }
 
 // What a window asks the daemon.

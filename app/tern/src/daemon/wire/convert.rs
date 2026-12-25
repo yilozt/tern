@@ -510,6 +510,7 @@ impl From<&Spawn> for pb::Spawn {
 			plugin:    spawn.plugin.as_ref().map(pb::PluginLaunch::from),
 			limits:    spawn.limits.as_ref().map(pb::TabLimits::from),
 			reopens:   spawn.reopens,
+			python:    spawn.python.clone(),
 		}
 	}
 }
@@ -534,6 +535,7 @@ impl TryFrom<pb::Spawn> for Spawn {
 			plugin:    pb.plugin.map(PluginLaunch::from),
 			limits:    limits_of(pb.limits)?,
 			reopens:   pb.reopens,
+			python:    pb.python,
 		})
 	}
 }

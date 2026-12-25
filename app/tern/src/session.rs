@@ -1538,6 +1538,31 @@ impl Session {
 		self.add_block_on(self.current_host(), cwd, command, into)
 	}
 
+	/// [`Self::add_block`] with the Python source whose environment a shell
+	/// starts in.
+	fn add_block_with_python(
+		&mut self,
+		cwd: PathBuf,
+		command: Option<String>,
+		into: Option<usize>,
+		python: Option<PathBuf>,
+	) -> u64 {
+		self.add_block_on_with_python(self.current_host(), cwd, command, into, python)
+	}
+
+	/// The Python file block `id` shows, when it is Python.
+	fn python_file_of(&self, id: u64) -> Option<PathBuf> {
+		let block = self.pane(id).and_then(Pane::file)?;
+		(!block.is_note() && crate::python::is_python_file(&block.file.path))
+			.then(|| block.file.path.clone())
+	}
+
+	/// The Python file the focused block shows on `host`.
+	fn focused_python_on(&self, host: hosts::HostId) -> Option<PathBuf> {
+		let id = self.focus_id().filter(|&id| hosts::host_of(id) == host)?;
+		self.python_file_of(id)
+	}
+
 	/// Adds what a new tab or split opens by [`Settings::new_blocks`] on host
 	/// `host` in `cwd`, bound for tab `into` ([`Self::add_pane_on`]): a
 	/// shell or agent block, or a chooser asking which block to open
@@ -1546,7 +1571,10 @@ impl Session {
 		match self.settings.new_blocks.kind() {
 			Some(kind) => {
 				let command = self.command(kind);
-				self.add_block_on(host, cwd, command, into)
+				let python = (kind == BlockKind::Shell)
+					.then(|| self.focused_python_on(host))
+					.flatten();
+				self.add_block_on_with_python(host, cwd, command, into, python)
 			},
 			None => self.add_chooser(host, cwd),
 		}
@@ -1560,7 +1588,20 @@ impl Session {
 		command: Option<String>,
 		into: Option<usize>,
 	) -> u64 {
-		self.add_pane_on(host, cwd, command, None, into)
+		self.add_pane_on(host, cwd, command, None, into, None)
+	}
+
+	/// [`Self::add_block_on`] with the Python source whose environment a
+	/// shell starts in.
+	fn add_block_on_with_python(
+		&mut self,
+		host: hosts::HostId,
+		cwd: PathBuf,
+		command: Option<String>,
+		into: Option<usize>,
+		python: Option<PathBuf>,
+	) -> u64 {
+		self.add_pane_on(host, cwd, command, None, into, python)
 	}
 
 	/// Adds a block on host `host` in `cwd` running `command` (`None`: the
@@ -1575,10 +1616,12 @@ impl Session {
 		command: Option<String>,
 		plugin: Option<PluginPane>,
 		into: Option<usize>,
+		python: Option<PathBuf>,
 	) -> u64 {
 		let id = self.id_on(host);
 		tracing::debug!(id, host, path = %cwd.display(), "pane created");
-		self.push_pane(Pane { plugin, ..Pane::new(id, cwd, command) });
+		let pane = Pane { plugin, python, ..Pane::new(id, cwd, command) };
+		self.push_pane(pane);
 		if self.wakes.ready {
 			let limits = into.and_then(|at| self.tab_limits(at));
 			self.start_in(id, limits, false);
@@ -1719,6 +1762,7 @@ impl Session {
 		// before the shell is up.
 		let shell = pane.agent.command.is_none() && pane.plugin.is_none();
 		let reopens = pane.reopens.take();
+		let python = pane.python.clone();
 		if let Some(daemon) = daemon {
 			let spawn = crate::daemon::wire::Spawn {
 				pane: hosts::native(id),
@@ -1740,6 +1784,9 @@ impl Session {
 					}),
 				limits,
 				reopens,
+				python: python
+					.as_deref()
+					.map(|path| stencil_files::proto::path_string(path)),
 			};
 			daemon.surfaces(surfaces);
 			let config = profile::config(colors, scrollback, lenses);
@@ -1769,7 +1816,7 @@ impl Session {
 			return;
 		}
 		#[cfg(native)]
-		self.spawn_here(id, &program, &args, &cwd, limits);
+		self.spawn_here(id, &program, &args, &cwd, limits, python);
 	}
 
 	/// The bar a shell starting in `cwd` on host `host` is expected to bring
@@ -1825,6 +1872,7 @@ impl Session {
 		args: &[String],
 		cwd: &Path,
 		limits: Option<TabLimits>,
+		python: Option<PathBuf>,
 	) {
 		let _span = tracing::debug_span!("pane_spawn", id, program, path = %cwd.display()).entered();
 		let wake = self.wakes.wake.clone();
@@ -1878,6 +1926,12 @@ impl Session {
 			.map(String::as_str)
 			.collect();
 		let base_env = stencil_login::env::pane(program, &args);
+		if let Some(source) = python.as_deref()
+			&& let Some(interpreter) =
+				crate::python::resolve_for(source, &self.settings.python, base_env.as_deref())
+		{
+			crate::python::apply_terminal_environment(&mut env, base_env.as_deref(), &interpreter);
+		}
 		// Tern's omp, once installed, is the `omp` every pane runs.
 		#[cfg(hosts)]
 		crate::managed::pane_path(&mut env, base_env.as_deref());
@@ -1979,7 +2033,7 @@ impl Session {
 			None => None,
 		};
 		let cwd = launch.cwd.unwrap_or_else(|| self.tab_dir());
-		let pane = self.add_pane_on(host, cwd, launch.command, plugin, None);
+		let pane = self.add_pane_on(host, cwd, launch.command, plugin, None, None);
 		self.open_split(None, pane, None);
 		Some(pane)
 	}
@@ -2016,8 +2070,9 @@ impl Session {
 			Some(b) => Some(self.plugin_pane(host, &b.kind, b.args)?),
 			None => None,
 		};
+		let python = plugin.is_none().then(|| self.python_file_of(target)).flatten();
 		if self.indivisible(target) || plugin.as_ref().is_some_and(|p| p.fullscreen) {
-			let pane = self.add_pane_on(host, cwd, launch.command, plugin, None);
+			let pane = self.add_pane_on(host, cwd, launch.command, plugin, None, python.clone());
 			let (id, space) = (self.id_on(host), self.tabs[at].space);
 			if self.nav.active == at && self.tab().is_some() {
 				self.add_tab(id, space, pane);
@@ -2027,7 +2082,7 @@ impl Session {
 			self.touch();
 			return Some(pane);
 		}
-		let pane = self.add_pane_on(host, cwd, launch.command, plugin, Some(at));
+		let pane = self.add_pane_on(host, cwd, launch.command, plugin, Some(at), python);
 		let split = self.id_on(host);
 		let tab = &mut self.tabs[at];
 		tab.root.insert(target, pane, split, dir);
@@ -2390,8 +2445,13 @@ impl Session {
 		let command = self.command(kind);
 		let cwd = self.start_dir();
 		match kind {
-			BlockKind::Shell => self.open_block(cwd, command, AgentPlacement::Split),
-			BlockKind::Agent => self.open_agent(cwd, command, None),
+			BlockKind::Shell => {
+				let python = self.focused_python_on(self.current_host());
+				self.open_block(cwd, command, AgentPlacement::Split, python);
+			},
+			BlockKind::Agent => {
+				self.open_agent(cwd, command, None);
+			},
 		};
 	}
 
@@ -2431,7 +2491,12 @@ impl Session {
 			Some(plane) => self
 				.dispatch(plane, None, cwd, command)
 				.expect("the focused Workplane is in a tab"),
-			None => self.open_block(cwd, command, placement.unwrap_or(self.settings.agent_placement)),
+			None => self.open_block(
+				cwd,
+				command,
+				placement.unwrap_or(self.settings.agent_placement),
+				None,
+			),
 		}
 	}
 
@@ -2443,6 +2508,7 @@ impl Session {
 		cwd: PathBuf,
 		command: Option<String>,
 		placement: AgentPlacement,
+		python: Option<PathBuf>,
 	) -> u64 {
 		let focus = self
 			.focus_id()
@@ -2453,7 +2519,7 @@ impl Session {
 				!matches!(placement, AgentPlacement::NewTab) && self.nav.landing != Landing::Tab
 			})
 			.map(|_| self.nav.active);
-		let pane = self.add_block(cwd, command, into);
+		let pane = self.add_block_with_python(cwd, command, into, python);
 		match placement {
 			AgentPlacement::NewTab if focus.is_some() => {
 				self.open_beside(None, pane);

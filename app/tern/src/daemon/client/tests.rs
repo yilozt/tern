@@ -1018,6 +1018,7 @@ fn pane_restart_replaces_a_late_wake_atomically_and_supports_older_daemons() {
 		plugin:    None,
 		limits:    None,
 		reopens:   None,
+		python:    None,
 	};
 	let (client, sent) = recording(wire::HIBERNATE_LEVEL, None);
 	let snapshot = |instance, restart_id| Reply::Snapshot {
@@ -1178,6 +1179,7 @@ fn mirrors_take_the_daemons_prompt_values_and_config_in_order_with_their_screens
 		plugin:    None,
 		limits:    None,
 		reopens:   None,
+		python:    None,
 	};
 	// While a preview shows, a new pane takes it; a commit ends it.
 	let rainbow = PromptConfig { style: PromptStyle::Rainbow, ..config.clone() };

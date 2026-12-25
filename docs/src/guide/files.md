@@ -122,6 +122,17 @@ note, which every tab of the session reaches.
 
 ## Language servers
 
+Python files show their interpreter on the editor toolbar. Until you pick one, Tern uses the
+nearest virtual environment found by walking up from the file (`.venv`, `venv`, `env` or
+`.env`), then the login environment's active environment and `python3`/`python` on PATH.
+Click the chip to list the interpreters on the file's host, choose another with **Choose…**,
+or return to **Use automatic**. The choice is saved for that workspace. Python language servers
+start in that environment: Tern tries the environment's own server binary first, then the
+host's PATH and Zed-downloaded servers, and starts the server with the environment's `PATH` and
+`VIRTUAL_ENV` (or `CONDA_PREFIX`). A terminal split from a Python file starts with the same
+environment, and Tern's native prompt presets show its name; "Your p10k config" shows whatever
+powerlevel10k does.
+
 Open a source file to start an installed language server on **the host that owns the file**.
 Tern looks on that host’s PATH, then among the servers Zed downloaded on that host; it does
 not download servers itself. For example, Go uses `gopls`, Rust uses `rust-analyzer`, C and

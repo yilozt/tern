@@ -22,6 +22,17 @@ pub struct ServerSpec {
 	pub root_markers: &'static [&'static str],
 }
 
+/// Per-workspace launch environment supplied by the host for a server
+/// process.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct WorkspaceEnvironment {
+	/// Absolute directories placed ahead of the host PATH for executable
+	/// discovery and for the child process.
+	pub path_prepend: Vec<PathBuf>,
+	/// Environment variables applied on top of the host environment.
+	pub vars:         Vec<(String, String)>,
+}
+
 /// Resolved launch command for a language server.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ResolvedServer {
@@ -38,6 +49,8 @@ pub struct ResolvedServer {
 	pub workspace_root:         PathBuf,
 	/// Optional initialization options from user override.
 	pub initialization_options: Option<Value>,
+	/// Environment variables overriding the host environment.
+	pub env:                    Vec<(String, String)>,
 }
 
 /// Built-in server registry in preference order per language.
@@ -90,11 +103,37 @@ pub const BUILTIN_SERVERS: &[ServerSpec] = &[
 		],
 	},
 	ServerSpec {
+		name:         "ty",
+		binary:       "ty",
+		args:         &["server"],
+		languages:    &["python"],
+		root_markers: &[
+			"pyproject.toml",
+			"pyrightconfig.json",
+			"setup.py",
+			"requirements.txt",
+			".git",
+		],
+	},
+	ServerSpec {
 		name:         "pylsp",
 		binary:       "pylsp",
 		args:         &[],
 		languages:    &["python"],
 		root_markers: &["pyproject.toml", "setup.py", "requirements.txt", ".git"],
+	},
+	ServerSpec {
+		name:         "ruff",
+		binary:       "ruff",
+		args:         &["server"],
+		languages:    &["python"],
+		root_markers: &[
+			"pyproject.toml",
+			"pyrightconfig.json",
+			"setup.py",
+			"requirements.txt",
+			".git",
+		],
 	},
 	ServerSpec {
 		name:         "gopls",
@@ -363,6 +402,7 @@ pub(crate) fn resolve_server(
 			args: ov.and_then(|o| o.args.clone()).unwrap_or_default(),
 			workspace_root: workspace_root.to_owned(),
 			initialization_options: ov.and_then(|o| o.initialization_options.clone()),
+			env: Vec::new(),
 		});
 	}
 
@@ -411,6 +451,7 @@ pub(crate) fn resolve_server(
 			initialization_options: server_ov
 				.and_then(|o| o.initialization_options.clone())
 				.or_else(|| ov.and_then(|o| o.initialization_options.clone())),
+			env: Vec::new(),
 		});
 	}
 	let programs: Vec<_> = specs().map(|s| s.binary).collect();
@@ -751,5 +792,47 @@ mod tests {
 			std::env::split_paths(&yaml.path).any(|dir| dir == zed_node_bin.parent().unwrap()),
 			"an npm extension server without node on PATH borrows Zed's"
 		);
+	}
+
+	#[test]
+	fn python_candidates_keep_preference_order() {
+		let candidates: Vec<_> = builtins("python").collect();
+		let names: Vec<_> = candidates.iter().map(|spec| spec.name).collect();
+		assert_eq!(names, ["basedpyright", "pyright", "ty", "pylsp", "ruff"]);
+		for (name, binary) in [("ty", "ty"), ("ruff", "ruff")] {
+			let spec = candidates
+				.iter()
+				.find(|spec| spec.name == name)
+				.expect("candidate");
+			assert_eq!(spec.binary, binary);
+			assert_eq!(spec.args, ["server"]);
+			assert!(spec.languages.contains(&"python"));
+		}
+	}
+
+	#[cfg(unix)]
+	#[test]
+	fn prepended_venv_binary_wins_and_falls_back_to_system_path() {
+		use std::os::unix::fs::PermissionsExt;
+		let base = tempfile::tempdir().unwrap();
+		let executable = |file: PathBuf| {
+			std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+			std::fs::write(&file, "#!/bin/sh\n").unwrap();
+			std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o755)).unwrap();
+			file
+		};
+		let venv_bin = base.path().join("venv/bin");
+		let system_bin = base.path().join("system/bin");
+		let venv_server = executable(venv_bin.join("rust-analyzer"));
+		let system_server = executable(system_bin.join("rust-analyzer"));
+		let cfg = LspConfig { enabled: true, ..LspConfig::default() };
+		let path = std::env::join_paths([venv_bin.as_path(), system_bin.as_path()]).unwrap();
+
+		let resolved = resolve_server("rust", base.path(), &cfg, &path, &[]).unwrap();
+		assert_eq!(resolved.command, venv_server);
+
+		std::fs::remove_file(&venv_server).unwrap();
+		let resolved = resolve_server("rust", base.path(), &cfg, &path, &[]).unwrap();
+		assert_eq!(resolved.command, system_server);
 	}
 }

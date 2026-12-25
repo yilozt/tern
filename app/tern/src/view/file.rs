@@ -187,6 +187,7 @@ mod paths;
 pub mod phone;
 pub mod predict;
 mod preview;
+mod python;
 mod quick;
 mod record;
 mod saves;
@@ -205,6 +206,7 @@ pub use actions::{
 	run_markdown_chord, toggle_vim_mode, toggle_wrap, wraps,
 };
 pub(crate) use bind::shown_kind;
+pub(in crate::view) use python::interpreters_found as python_interpreters_found;
 pub(super) use bind::{sync_preview, text_prefs};
 pub(super) use close::loses_text;
 use close::*;
@@ -421,6 +423,8 @@ pub struct Files {
 	blame:                blame::BlameManager,
 	/// Per-document `.editorconfig` overrides (cached on first lookup).
 	editorconfigs:        HashMap<u64, Option<crate::settings::EditorConfigOverrides>>,
+	/// Python interpreter pickers and their remote restart state.
+	pub(super) python:    python::ViewState,
 }
 
 /// Where closing a tab or session stands with the unsaved text of its file

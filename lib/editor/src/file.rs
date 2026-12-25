@@ -279,6 +279,18 @@ pub struct Position {
 	pub y:         f32,
 }
 
+/// The Python interpreter the app resolved for this file, as the toolbar's
+/// Python chip shows it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PythonStatus {
+	/// The interpreter's short label on the chip.
+	pub label:     String,
+	/// The interpreter's path.
+	pub path:      String,
+	/// The interpreter was chosen automatically (not by the user).
+	pub automatic: bool,
+}
+
 /// Everything the app knows about a block's file that the view shows
 /// ([`FileView::status`]).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -334,6 +346,8 @@ pub struct Status {
 	pub encoding:    Option<String>,
 	/// The text's line endings (`LF`, `CRLF`, `Mixed`).
 	pub eol:         Option<String>,
+	/// The Python interpreter resolved for this file.
+	pub python:      Option<PythonStatus>,
 }
 
 /// A file block's view (see the module docs).

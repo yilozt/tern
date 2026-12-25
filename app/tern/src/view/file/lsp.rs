@@ -1026,6 +1026,30 @@ pub(super) fn toggle_lsp(app: &mut Tern) {
 	app.render();
 }
 
+/// Restarts Python language servers on `host` whose workspace root is `root`
+/// after the Python interpreter choice changed.
+pub(super) fn restart_python_workspace(app: &mut Tern, host: crate::session::hosts::HostId, root: &Path) {
+	if !app.session.settings.lsp.enabled {
+		return;
+	}
+	let docs: Vec<u64> = app
+		.files
+		.docs
+		.iter()
+		.filter(|doc| {
+			doc.file.host == host
+				&& crate::python::is_python_file(&doc.file.path)
+				&& crate::python::workspace_root(&doc.file.path) == root
+		})
+		.map(|doc| doc.id)
+		.collect();
+	for doc in docs {
+		if let Some(ticket) = app.files.client.lsp_request(doc, "restart", "null") {
+			app.files.lsp.pending.insert(ticket, Pending::Restart);
+		}
+	}
+}
+
 /// Restarts the active language server for `block` (or all servers if `None`).
 pub(in crate::view) fn restart(app: &mut Tern, block: Option<u64>) {
 	if !app.session.settings.lsp.enabled {

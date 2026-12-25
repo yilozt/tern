@@ -858,6 +858,7 @@ fn send_tab(
 			plugin: None,
 			limits: None,
 			reopens: None,
+			python: None,
 		});
 		let status = applied(&client, &feed, pane, watch, emit)?;
 		if attempt == 0 && status == i32::from(NEEDS_HISTORY) {

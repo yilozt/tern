@@ -2154,6 +2154,7 @@ impl Daemon {
 					plugin: None,
 					limits,
 					reopens: None,
+					python: None,
 				};
 				// Only the woken program finds `RESUME_ENV` set: a login shell's
 				// typed line carries it, as a kept shell's does, so neither the

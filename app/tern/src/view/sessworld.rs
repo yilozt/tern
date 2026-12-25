@@ -312,6 +312,7 @@ mod tests {
 			plugin:    None,
 			limits:    None,
 			reopens:   None,
+			python:    None,
 		});
 		let settings = Settings { shell: String::from("/bin/sh"), ..Settings::default() };
 		let mut app = Tern::new(Session::new(settings, dir.path().to_path_buf(), true));

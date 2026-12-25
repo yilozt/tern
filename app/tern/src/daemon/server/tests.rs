@@ -3153,6 +3153,7 @@ fn a_load_session_measures_the_panes_programs_alone() {
 			plugin: None,
 			limits: None,
 			reopens: None,
+			python: None,
 		}),
 	));
 	let send = |daemon: &mut Daemon, request: &ProcsRequest| {
@@ -3583,6 +3584,7 @@ fn the_socket_is_private_and_requests_wait_for_the_hello() {
 		plugin:    None,
 		limits:    None,
 		reopens:   None,
+		python:    None,
 	};
 	wire::write_frame(&mut early, &Request::Spawn(spawn).frame().expect("frame")).expect("write");
 	assert!(wire::read_frame(&mut early).is_err(), "dropped without an answer");
@@ -3667,6 +3669,7 @@ fn a_spawn_never_replaces_a_running_pane() {
 		plugin: None,
 		limits: None,
 		reopens: None,
+		python: None,
 	};
 	let pid = |daemon: &Daemon| daemon.panes.get(&pane).and_then(|p| p.term.child_pid());
 	daemon.note(Note::Request(1, Request::Spawn(spawn.clone())));
@@ -3733,6 +3736,7 @@ fn a_reopened_agent_block_resumes_its_chat_and_else_starts_afresh() {
 		plugin: None,
 		limits: None,
 		reopens,
+		python: None,
 	};
 	let args = |daemon: &Daemon, pane: u64| daemon.panes[&pane].args.clone();
 
@@ -3842,6 +3846,7 @@ fn windows_get_the_images_they_take_apart_and_older_ones_the_raw_output() {
 		plugin: None,
 		limits: None,
 		reopens: None,
+		python: None,
 	};
 	daemon.note(Note::Request(1, Request::Spawn(spawn)));
 	let has = |hay: &[u8], needle: &[u8]| hay.windows(needle.len()).any(|w| w == needle);
@@ -3976,6 +3981,7 @@ fn a_password_prompt_at_the_end_of_a_long_burst_reaches_the_windows() {
 		plugin: None,
 		limits: None,
 		reopens: None,
+		python: None,
 	};
 	daemon.note(Note::Request(1, Request::Spawn(spawn)));
 	// `run_until` skips the loop's periodic poll: only the batch that
@@ -4041,6 +4047,7 @@ fn a_window_attaching_gets_a_quiet_programs_timers_as_they_are_now() {
 		plugin: None,
 		limits: None,
 		reopens: None,
+		python: None,
 	};
 	daemon.note(Note::Request(1, Request::Spawn(spawn)));
 	run_until(&mut daemon, &wakeup, &[&first], |_, seen| {
@@ -4134,6 +4141,7 @@ fn an_older_network_window_gets_a_large_screen_bare_first_then_whole() {
 		plugin: None,
 		limits: None,
 		reopens: None,
+		python: None,
 	};
 	daemon.note(Note::Request(1, Request::Spawn(spawn)));
 	run_until(&mut daemon, &wakeup, &[], |daemon, _| {
@@ -4259,6 +4267,7 @@ fn a_preset_panes_bar_is_computed_by_the_daemon_and_reaches_every_window_and_new
 		plugin: None,
 		limits: None,
 		reopens: None,
+		python: None,
 	};
 	daemon.note(Note::Request(1, Request::Spawn(spawn)));
 	assert!(daemon.prompts.tracks(pane), "a preset's pane is computed");
@@ -4443,6 +4452,7 @@ fn terminal_color_replies_follow_the_active_viewer_and_survive_its_departure() {
 			plugin: None,
 			limits: None,
 			reopens: None,
+			python: None,
 		}),
 	);
 	run_until(&mut daemon, &wakeup, &[], |_, _| heard_at.exists());
@@ -4548,6 +4558,7 @@ fn a_pane_two_windows_show_takes_one_windows_size_and_its_surface_hears_only_tha
 		plugin: None,
 		limits: None,
 		reopens: None,
+		python: None,
 	};
 	daemon.note(Note::Request(1, Request::Spawn(spawn)));
 	run_until(&mut daemon, &wakeup, &[], |daemon, _| {
@@ -5984,6 +5995,7 @@ fn a_pane_a_pulling_window_starts_is_in_sync_there_and_reaches_the_others_blank(
 		plugin: None,
 		limits: None,
 		reopens: None,
+		python: None,
 	};
 	let (window, _) = crate::daemon::client::recording(wire::VERSION, None);
 	let mirror = window.spawn(spawn.clone(), stencil_term::Config::default());
@@ -6685,6 +6697,7 @@ fn sleepy_daemon(dir: &Path, command: &str) -> (Wakeup, Daemon, Frames, PathBuf)
 			plugin:    None,
 			limits:    None,
 			reopens:   None,
+			python:    None,
 		}),
 	);
 	run_until(&mut daemon, &wakeup, &[], |daemon, _| {
@@ -6951,6 +6964,7 @@ mod hibernation {
 			plugin:    None,
 			limits:    None,
 			reopens:   None,
+			python:    None,
 		}
 	}
 

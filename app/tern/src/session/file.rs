@@ -1552,6 +1552,26 @@ mod tests {
 	}
 
 	#[test]
+	fn a_new_shell_from_a_python_file_carries_that_file_for_its_environment() {
+		let mut s = session();
+		let a = open(&mut s, "/tmp/app.py", Where::Beside);
+		assert_eq!(s.focus_id(), Some(a.id));
+		s.new_block(crate::settings::BlockKind::Shell);
+		let shell = s.focus_id().expect("new shell");
+		assert_eq!(
+			s.pane(shell).and_then(|p| p.python.as_deref()),
+			Some(Path::new("/tmp/app.py"))
+		);
+
+		let mut other = session();
+		let rust = open(&mut other, "/tmp/main.rs", Where::Beside);
+		other.focus(rust.id);
+		other.new_block(crate::settings::BlockKind::Shell);
+		let rust_shell = other.focus_id().expect("new shell");
+		assert_eq!(other.pane(rust_shell).and_then(|p| p.python.as_ref()), None);
+	}
+
+	#[test]
 	fn pip_files_leave_the_split_tree_unchanged_even_when_a_pip_is_focused() {
 		let mut s = session();
 		let owner = s.focus_id().unwrap();
